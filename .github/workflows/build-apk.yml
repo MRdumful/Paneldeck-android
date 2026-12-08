@@ -1,0 +1,29 @@
+name: Build PanelDeck APK
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, master]
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - uses: android-actions/setup-android@v3
+      - run: npm install
+      - run: npx cap add android
+      - name: Icon, orientation, immersive tweaks
+        run: |
+          npx capacitor-assets generate --android --iconBackgroundColor '#111215' || true
+          M=android/app/src/main/AndroidManifest.xml
+          sed -i 's|android:launchMode="singleTask"|android:launchMode="singleTask" android:screenOrientation="fullUser" android:configChanges="orientation\|keyboardHidden\|keyboard\|screenSize\|smallestScreenSize\|screenLayout\|uiMode\|density"|' "$M"
+          sed -i 's|android:name=".MainActivity"|android:name=".MainActivity" android:resizeableActivity="true"|' "$M"
+      - run: npx cap sync android
+      - run: cd android && ./gradlew assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PanelDeck-debug-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
