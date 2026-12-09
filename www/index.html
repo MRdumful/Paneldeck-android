@@ -16,6 +16,7 @@
       rel="stylesheet"
     />
     <script src="./android-shim.js"></script>
+    <script>if('serviceWorker' in navigator&&location.protocol==='https:'){addEventListener('load',function(){navigator.serviceWorker.register('./sw.js').catch(function(){})})}</script>
     <script type="module" crossorigin src="./assets/index-C2H4jGVO.js"></script>
     <link rel="stylesheet" crossorigin href="./assets/index-C-zKAFGS.css">
   </head>

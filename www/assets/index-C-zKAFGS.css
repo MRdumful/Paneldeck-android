@@ -652,3 +652,16 @@ body:has([aria-label="Reader display and touch settings"]) .pdx-ring{opacity:0!i
 .pd-android .pdx-ambp .pdx-amba{min-height:44px!important;height:44px!important;flex-direction:row!important;justify-content:flex-start!important;text-align:left!important;gap:4px!important;padding:2px 6px!important}
 .pd-android .pdx-ambp .pdx-amba span:last-child{min-width:0;font-size:11px;line-height:1.1}
 .pd-android .pdx-ambp .pdx-cath{min-height:44px!important;height:44px!important;margin:0!important}
+
+.pda-scrim.pda-center{align-items:center;justify-content:center;padding:14px}
+.pda-srcs{padding:6px 0 calc(10px + env(safe-area-inset-bottom))}
+.pda-src{display:flex;align-items:center;gap:18px;width:100%;min-height:64px;padding:0 22px;border:0;background:#fff;color:#111;font-size:22px;text-align:left}.pda-src:active{background:#eee}.pda-src svg{width:34px;height:34px;flex:none}
+.pda-dlg{width:100%;max-width:440px;background:#fff;border-radius:6px;padding:14px 16px 8px;color:#111;box-shadow:0 8px 30px rgba(0,0,0,.4)}
+.pda-dlgh{display:flex;align-items:center;gap:16px;font-size:24px;font-weight:500;margin:4px 0 14px}.pda-dlgh svg{width:36px;height:36px}
+.pda-field{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:56px;border:2px solid #aaa;border-radius:8px;background:#fff;color:#111;font-size:19px;padding:0 14px;margin-bottom:10px;text-align:left;box-sizing:border-box}
+.pda-field .ph,input.pda-field::placeholder{color:#777}.pda-field svg{color:#666;flex:none}
+.pda-hint{font-size:14px;color:#666;margin:-2px 2px 10px}.pda-hint.ok{color:#2e7d32;font-weight:600}
+.pda-chk{display:flex;align-items:center;gap:14px;min-height:56px;font-size:20px}.pda-chk input{width:28px;height:28px;accent-color:#fb8c00}
+.pda-dlgb{display:flex;justify-content:flex-end;gap:10px;margin-top:8px}.pda-dlgb button{min-width:88px;min-height:48px;border:0;background:transparent;color:#fb8c00;font-size:18px;font-weight:600;letter-spacing:1px}.pda-dlgb button:disabled{color:#bbb}
+body:has(.pdset) .pda-root,body:has(.pdset) .pda-fab{display:none!important}
+.pda-fsmsg{margin:10px 16px}.pda-fsrow .pda-ricon svg{color:#fb8c00}.pda-fsrow[data-testid=pda-fsfile] .pda-ricon svg{color:#111}.pda-rs{font-size:14px;color:#666}

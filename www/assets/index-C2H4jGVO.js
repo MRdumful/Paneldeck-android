@@ -229,7 +229,7 @@ function PdLibrary(props) {
     __pdCtxSubs.add(f); return function () { __pdCtxSubs.delete(f); };
   }, []);
   w.useEffect(function () { setCtx(null); }, [view, listId, path, selMode]);
-  var _sop = us(false), settingsOpen = _sop[0], setSettingsOpen = _sop[1], _kop = us(false), komgaOpen = _kop[0], setKomgaOpen = _kop[1];
+  var _sop = us(false), settingsOpen = _sop[0], setSettingsOpen = _sop[1], _kop = us(false), komgaOpen = _kop[0], setKomgaOpen = _kop[1]; window.__pdOpenKomga = function () { setKomgaOpen(true); };
   var animReduced = __pdTurnReduced(), animOn = !animReduced && (!props.settings || props.settings.pageTurnAnim !== false);
   var closeMenu = uc(function () { setMenu(null); }, []);
 
@@ -4832,7 +4832,19 @@ window.__pdYelApply = __pdYelApply;
 try { new MutationObserver(function (ms) { if (window.__pdYelAuto || ms.some(function (m) { return m.type === `attributes` && /pd-ya-/.test(m.oldValue || ``); })) __pdYelSched(); }).observe(document.documentElement, { subtree: true, childList: true, attributes: true, attributeFilter: [`style`, `src`], attributeOldValue: true }); } catch (e) { }
 
 /* =================== Android layout: home list, folder list, search (Komga-style phone screens) =================== */
-var __pdAnd = { route: [{ k: `home` }], grid: false, subs: [] };
+var __pdAnd = { route: [{ k: `home` }], grid: false, subs: [], held: null };
+/* hold the picked files back until the dialog's ADD button is pressed */
+document.addEventListener(`change`, function (e) { var t = e.target; if (t && t.type === `file` && __pdAnd.pickHold && t === __pdAnd.pickInput) { e.stopImmediatePropagation(); __pdAnd.picked = t.files ? t.files.length : 0; __pdAnd.pickCb && __pdAnd.pickCb(__pdAnd.picked, t.files); } }, true);
+function __pdAndPick(cb) { var inp = document.querySelector(`input.pdx-hidden[type=file]`); if (!inp) return; __pdAnd.pickInput = inp; __pdAnd.pickHold = true; __pdAnd.pickCb = cb; inp.value = ``; inp.click(); }
+function __pdAndImportHeld(desc, done) {
+  var inp = __pdAnd.pickInput, before = new Set((window.__pdComicsNow || []).map(function (c) { return c.id; }));
+  __pdAnd.pickHold = false; inp.dispatchEvent(new Event(`change`, { bubbles: true }));
+  var last = -1, same = 0, t0 = Date.now(), iv = setInterval(function () {
+    var now = (window.__pdComicsNow || []).filter(function (c) { return !before.has(c.id); });
+    if (now.length === last) same++; else { same = 0; last = now.length; }
+    if ((same >= 4 && now.length) || Date.now() - t0 > 180000) { clearInterval(iv); if (desc && now.length && window.__pdUpdateMany) { var m = new Map(); now.forEach(function (c) { m.set(c.id, { folderGroup: desc }); }); window.__pdUpdateMany(m); } done(now.length); }
+  }, 700);
+}
 function __pdAndIs() { return document.documentElement.classList.contains(`pd-android`); }
 function __pdAndGo(r) { __pdAnd.route.push(r); __pdAnd.subs.slice().forEach(function (f) { f(); }); }
 function __pdAndBack() { if (__pdAnd.route.length < 2) return false; __pdAnd.route.pop(); __pdAnd.subs.slice().forEach(function (f) { f(); }); return true; }
@@ -4874,7 +4886,7 @@ function __pdAndTile(c, onOpen, onHold) {
     c.coverSrc ? h(`img`, { src: c.coverSrc, alt: ``, loading: `lazy`, decoding: `async`, draggable: false }) : null, c.isCompleted ? h(`span`, { className: `pda-tick` }, __pdAndIcon(`eye`, `read`)) : null);
 }
 function PdAndroid(props) {
-  var h = w.createElement, us = w.useState, _t = us(0), tick = _t[0], setTick = _t[1], _q = us(``), q = _q[0], setQ = _q[1], _s = us(null), sheet = _s[0], setSheet = _s[1];
+  var h = w.createElement, us = w.useState, _t = us(0), tick = _t[0], setTick = _t[1], _q = us(``), q = _q[0], setQ = _q[1], _s = us(null), sheet = _s[0], setSheet = _s[1], _a = us(null), add = _a[0], setAdd = _a[1], _d = us({ n: 0, desc: ``, lib: true, busy: false, msg: `` }), dlg = _d[0], setDlg = _d[1];
   w.useEffect(function () { var f = function () { setTick(function (x) { return x + 1; }); }; __pdAnd.subs.push(f); return function () { var i = __pdAnd.subs.indexOf(f); if (i >= 0) __pdAnd.subs.splice(i, 1); }; }, []);
   w.useEffect(function () { var rs = document.documentElement; var on = __pdAndIs(); rs.classList.toggle(`pda-on`, on); return function () { rs.classList.remove(`pda-on`); }; }, []);
   if (!__pdAndIs()) return null;
@@ -4900,7 +4912,7 @@ function PdAndroid(props) {
     var favs = comics.filter(function (c) { return c.isFavorite; }), readc = comics.filter(function (c) { return c.isCompleted; }), unread = comics.filter(function (c) { return !c.isCompleted && !(c.currentPage > 0); });
     var all = __pdAndStats(comics);
     body = h(`div`, { className: `pda-scroll` },
-      h(`div`, { className: `pda-sec` }, `Device Storage`), row(`dev`, `phone`, `This device`, all.n + ` comics. ` + all.size, null, function () { __pdAndGo({ k: `folder`, path: [] }); }, `pda-device`),
+      h(`div`, { className: `pda-sec` }, `Device Storage`), row(`dev`, `phone`, `This device`, all.n + ` comics. ` + all.size, null, function () { __pdAndGo({ k: `fs`, path: [] }); }, `pda-device`),
       h(`div`, { className: `pda-sec` }, `Locations`),
       Object.keys(tops).sort(function (a, b) { return __pdxCol.compare(a, b); }).map(function (k) { var st = __pdAndStats(tops[k]); return row(`loc:` + k, `folder`, k, st.n + ` books. ` + st.size, counts(st), function () { __pdAndGo({ k: `folder`, path: [k] }); }, `pda-loc`); }),
       h(`div`, { className: `pda-sec` }, `Library`),
@@ -4920,6 +4932,8 @@ function PdAndroid(props) {
     body = h(w.Fragment, null, top(r.path.length ? r.path[r.path.length - 1] : `Folders`, true), h(`div`, { className: `pda-scroll`, "data-testid": `pda-folderview` },
       names.map(function (n) { var st = __pdAndStats(subs[n]); return row(`f:` + n, `folder`, n, st.n + ` books. ` + st.size, counts(st), function () { __pdAndGo({ k: `folder`, path: r.path.concat([n]) }); }, `pda-sub`); }),
       comicList(__pdAndSort(here)), h(`div`, { className: `pda-pad` })));
+  } else if (r.k === `fs`) {
+    body = h(PdAndFs, { path: r.path, top: top, onOpen: open });
   } else if (r.k === `list`) {
     var set = { reading: comics.filter(function (c) { return !c.isCompleted && (c.currentPage || 0) > 0; }).sort(function (a, b) { return (b.lastReadAt || 0) - (a.lastReadAt || 0); }), read: __pdAndSort(comics.filter(function (c) { return c.isCompleted; })), unread: __pdAndSort(comics.filter(function (c) { return !c.isCompleted && !(c.currentPage > 0); })), fav: __pdAndSort(comics.filter(function (c) { return c.isFavorite; })) };
     var ttl = { reading: `Reading`, read: `Read`, unread: `Unread`, fav: `Favorites` };
@@ -4933,15 +4947,92 @@ function PdAndroid(props) {
     body = h(w.Fragment, null, h(`div`, { className: `pda-bar` }, h(`button`, { type: `button`, className: `pda-barbtn`, "aria-label": `Back`, onClick: __pdAndBack }, __pdAndIcon(`back`)), h(`input`, { className: `pda-input`, type: `search`, placeholder: `Search comics`, autoFocus: true, value: q, "data-testid": `pda-q`, onChange: function (e) { setQ(e.target.value); } })),
       h(`div`, { className: `pda-scroll` }, ql.length < 2 ? h(`div`, { className: `pda-empty` }, `Type at least 2 letters.`) : comicList(res), h(`div`, { className: `pda-pad` })));
   }
+
+  var srcIcon = function (k) { return k === `device` ? __pdAndIcon(`phone`) : k === `komga` ? h(`svg`, { viewBox: `0 0 24 24`, width: 24, height: 24, className: `pda-ico` }, h(`path`, { fill: `currentColor`, d: `M12 1l2.2 3.1 3.6-1 .7 3.7 3.7.7-1 3.6L23 12l-3.1 2.2 1 3.6-3.7.7-.7 3.7-3.6-1L12 23l-2.2-3.1-3.6 1-.7-3.7-3.7-.7 1-3.6L1 12l3.1-2.2-1-3.6 3.7-.7.7-3.7 3.6 1L12 1zm-2.5 6v10h2v-4l2.5 4h2.4l-3-4.6L16 7h-2.3l-2.2 3.8V7h-2z` })) : h(`svg`, { viewBox: `0 0 24 24`, width: 24, height: 24, className: `pda-ico` }, h(`path`, { fill: `currentColor`, d: `M7.7 3h8.6l6.2 10.8-4.3 7.2H5.8L1.5 13.8 7.7 3zm.9 2L3.8 13.2l1.8 3.3L10.4 8.4 8.6 5zm2.5 4.2L6.7 17h9.6l-4.4-7.8h-.8zm2.2-.2 4.5 7.8 1.9-3.2L14.1 6h-2.3l1.5 3z` })); };
+  var pickDevice = function () { __pdAndPick(function (n) { setDlg(function (d) { return Object.assign({}, d, { n: n, msg: n ? n + ` file` + (n > 1 ? `s` : ``) + ` selected` : `` }); }); }); };
+  var closeAdd = function () { __pdAnd.pickHold = false; setAdd(null); setDlg({ n: 0, desc: ``, lib: true, busy: false, msg: `` }); };
+  var doAdd = function () {
+    if (!dlg.n || dlg.busy) return;
+    if (!dlg.lib) { closeAdd(); return; }
+    setDlg(Object.assign({}, dlg, { busy: true, msg: `Adding ` + dlg.n + ` file` + (dlg.n > 1 ? `s` : ``) + `…` }));
+    __pdAndImportHeld(dlg.desc.trim(), function (k) { setDlg(function (d) { return Object.assign({}, d, { busy: false, n: 0, msg: `Added ` + k + ` comic` + (k === 1 ? `` : `s`) + `.` }); }); setTimeout(closeAdd, 1400); });
+  };
+  var addUi = null;
+  if (add === `menu`) addUi = h(`div`, { className: `pda-scrim`, "data-testid": `pda-addmenu`, onClick: closeAdd }, h(`div`, { className: `pda-sheet pda-srcs`, role: `menu`, onClick: function (e) { e.stopPropagation(); } },
+    [[`device`, `Device Storage`], [`komga`, `Komga`], [`drive`, `Google Drive`]].map(function (s2) { return h(`button`, { key: s2[0], type: `button`, className: `pda-src`, "data-testid": `pda-src-` + s2[0], onClick: function () { if (s2[0] === `komga`) { closeAdd(); window.__pdOpenKomga && window.__pdOpenKomga(); } else setAdd(s2[0]); } }, srcIcon(s2[0]), h(`span`, null, s2[1])); })));
+  else if (add === `device` || add === `drive`) addUi = h(`div`, { className: `pda-scrim pda-center`, "data-testid": `pda-adddlg`, onClick: closeAdd }, h(`div`, { className: `pda-dlg`, role: `dialog`, "aria-label": add === `device` ? `Device Storage` : `Google Drive`, onClick: function (e) { e.stopPropagation(); } },
+    h(`div`, { className: `pda-dlgh` }, srcIcon(add), h(`span`, null, add === `device` ? `Device Storage` : `Google Drive`)),
+    h(`button`, { type: `button`, className: `pda-field pda-path`, "data-testid": `pda-path`, onClick: pickDevice }, h(`span`, { className: dlg.n ? `` : `ph` }, dlg.n ? dlg.msg : (add === `drive` ? `Choose files from Google Drive` : `Path`)), h(`svg`, { viewBox: `0 0 24 24`, width: 26, height: 26 }, h(`path`, { fill: `currentColor`, d: `M20 6h-8l-2-2H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2zm0 12H4V8h16v10z` }))),
+    add === `drive` ? h(`div`, { className: `pda-hint` }, `Opens Android's file picker. Open its side menu and pick Google Drive, then choose your comics.`) : h(`div`, { className: `pda-hint` }, `Android cannot hand an app a whole folder, so pick the comic files (long-press to select several).`),
+    h(`input`, { className: `pda-field`, "data-testid": `pda-desc`, placeholder: `Description`, value: dlg.desc, onChange: function (e) { setDlg(Object.assign({}, dlg, { desc: e.target.value })); } }),
+    h(`label`, { className: `pda-chk` }, h(`input`, { type: `checkbox`, checked: dlg.lib, "data-testid": `pda-lib`, onChange: function (e) { setDlg(Object.assign({}, dlg, { lib: e.target.checked })); } }), h(`span`, null, `Add to library`)),
+    dlg.msg && !dlg.n ? h(`div`, { className: `pda-hint ok` }, dlg.msg) : null,
+    h(`div`, { className: `pda-dlgb` }, h(`button`, { type: `button`, onClick: closeAdd, "data-testid": `pda-cancel` }, `CANCEL`), h(`button`, { type: `button`, disabled: !dlg.n || dlg.busy, onClick: doAdd, "data-testid": `pda-add` }, `ADD`))));
   var rowAct = function (label, fn) { return h(`button`, { key: label, type: `button`, className: `pda-act`, onClick: function () { setSheet(null); fn(); } }, label); };
   var sh = sheet && comics.filter(function (c) { return c.id === sheet.id; })[0];
   return h(`div`, { className: `pda-root`, "data-testid": `pda-root` }, body,
-    r.k === `search` ? null : h(`button`, { type: `button`, className: `pda-fab`, "aria-label": `Import comics`, onClick: function () { navClick(`Import`); } }, __pdAndIcon(`add`)),
+    r.k === `search` || r.k === `fs` ? null : h(`button`, { type: `button`, className: `pda-fab`, "aria-label": `Import comics`, onClick: function () { setAdd(`menu`); } }, __pdAndIcon(`add`)),
     bottom(),
+    addUi,
     sh ? h(`div`, { className: `pda-scrim`, onClick: function () { setSheet(null); } }, h(`div`, { className: `pda-sheet`, role: `menu`, onClick: function (e) { e.stopPropagation(); } }, h(`div`, { className: `pda-sheet-t` }, __pdAndName(sh)),
       rowAct(`Open`, function () { open(sh); }),
       rowAct(sh.isCompleted ? `Mark as unread` : `Mark as read`, function () { window.__pdUpdateComic && window.__pdUpdateComic(sh.id, sh.isCompleted ? { isCompleted: false, currentPage: 0 } : { isCompleted: true, currentPage: Math.max(0, (sh.pageCount || 1) - 1) }); }),
       rowAct(sh.isFavorite ? `Remove from favorites` : `Add to favorites`, function () { window.__pdUpdateComic && window.__pdUpdateComic(sh.id, { isFavorite: !sh.isFavorite }); }))) : null);
+}
+
+/* ---- "This device": browse the phone's storage (Capacitor Filesystem plugin) ---- */
+function __pdAndFsPlugin() { var C = window.Capacitor; return C && C.Plugins && C.Plugins.Filesystem ? C.Plugins.Filesystem : null; }
+var __pdAndComicRx = /\.(cbz|cbr|cb7|zip|rar|7z|pdf|epub)$/i;
+function __pdAndFsImport(files, group, done) {
+  var inp = document.querySelector(`input.pdx-hidden[type=file]`); if (!inp || !files.length) { done(0); return; }
+  var before = new Set((window.__pdComicsNow || []).map(function (c) { return c.id; }));
+  __pdAnd.pickHold = false;
+  var dt = new DataTransfer(); files.forEach(function (f) { dt.items.add(f); }); inp.files = dt.files; inp.dispatchEvent(new Event(`change`, { bubbles: true }));
+  var last = -1, same = 0, t0 = Date.now(), iv = setInterval(function () {
+    var now = (window.__pdComicsNow || []).filter(function (c) { return !before.has(c.id); });
+    if (now.length === last) same++; else { same = 0; last = now.length; }
+    if ((same >= 4 && now.length) || Date.now() - t0 > 240000) { clearInterval(iv); if (group && now.length && window.__pdUpdateMany) { var m = new Map(); now.forEach(function (c) { m.set(c.id, { folderGroup: group }); }); window.__pdUpdateMany(m); } done(now.length, now); }
+  }, 700);
+}
+function PdAndFs(props) {
+  var us = w.useState, h = w.createElement, path = props.path, rel = path.join(`/`);
+  var _i = us(null), items = _i[0], setItems = _i[1], _e = us(``), err = _e[0], setErr = _e[1], _m = us(``), msg = _m[0], setMsg = _m[1], _b = us(false), busy = _b[0], setBusy = _b[1];
+  w.useEffect(function () {
+    var FS = __pdAndFsPlugin(), dead = false; setItems(null); setErr(``);
+    if (!FS) { setErr(`nofs`); return; }
+    FS.readdir({ path: rel, directory: `EXTERNAL_STORAGE` }).then(function (r) {
+      if (dead) return;
+      var l = (r.files || []).filter(function (f) { return f.name && f.name.charAt(0) !== `.`; }).map(function (f) { return { name: f.name, dir: f.type === `directory`, size: f.size, uri: f.uri }; });
+      l = l.filter(function (f) { return f.dir || __pdAndComicRx.test(f.name); });
+      l.sort(function (a, b) { return a.dir !== b.dir ? (a.dir ? -1 : 1) : __pdxCol.compare(a.name, b.name); });
+      setItems(l);
+    }, function (e) { if (!dead) setErr(String(e && e.message || e || `error`)); });
+    return function () { dead = true; };
+  }, [rel]);
+  var fileOf = function (it) {
+    var C = window.Capacitor, url = C.convertFileSrc ? C.convertFileSrc(it.uri) : it.uri;
+    return fetch(url).then(function (r) { if (!r.ok) throw new Error(`HTTP ` + r.status); return r.blob(); }).then(function (b) { return new File([b], it.name, { type: b.type || `application/octet-stream` }); });
+  };
+  var addFiles = function (its, open) {
+    if (busy || !its.length) return; setBusy(true); setMsg(`Reading ` + its.length + ` file` + (its.length > 1 ? `s` : ``) + `…`);
+    var out = [], i = 0;
+    var next = function () {
+      if (i >= its.length) { __pdAndFsImport(out, path.length ? path[path.length - 1] : ``, function (n, now) { setBusy(false); setMsg(n ? `Added ` + n + ` comic` + (n === 1 ? `` : `s`) + `.` : `Nothing new was added.`); if (open && now && now[0] && props.onOpen) props.onOpen(now[0]); }); return; }
+      var it = its[i++]; setMsg(`Reading ` + i + ` of ` + its.length + `: ` + it.name);
+      fileOf(it).then(function (f) { out.push(f); next(); }, function (e) { setBusy(false); setErr(`read:` + (e && e.message || e)); });
+    };
+    next();
+  };
+  var files = (items || []).filter(function (f) { return !f.dir; });
+  var kids;
+  if (err === `nofs`) kids = h(`div`, { className: `pda-empty` }, `Browsing the phone's storage only works in the installed Android app. Use the + button and Device Storage to pick files instead.`);
+  else if (err) kids = h(`div`, { className: `pda-empty`, "data-testid": `pda-fserr` }, err.indexOf(`read:`) === 0 ? `Could not read that file (` + err.slice(5) + `).` : `PanelDeck cannot read this folder yet.`, h(`br`), h(`br`), `Open Android Settings > Apps > PanelDeck > Permissions > Files and media (or "All files access"), allow it, then come back and press Back and This device again.`);
+  else if (!items) kids = h(`div`, { className: `pda-empty` }, `Loading…`);
+  else kids = h(w.Fragment, null,
+    files.length ? h(`div`, { key: `addall`, className: `pda-row`, role: `button`, tabIndex: 0, "data-testid": `pda-fsaddall`, onClick: function () { addFiles(files, false); } }, h(`div`, { className: `pda-ricon` }, __pdAndIcon(`add`)), h(`div`, { className: `pda-rtxt` }, h(`div`, { className: `pda-rt` }, `Add ` + files.length + ` comic` + (files.length > 1 ? `s` : ``) + ` here to the library`))) : null,
+    items.map(function (it) { return h(`div`, { key: it.name, className: `pda-row pda-fsrow`, role: `button`, tabIndex: 0, "data-testid": it.dir ? `pda-fsdir` : `pda-fsfile`, onClick: function () { if (it.dir) __pdAndGo({ k: `fs`, path: path.concat([it.name]) }); else addFiles([it], true); } }, h(`div`, { className: `pda-ricon` }, __pdAndIcon(it.dir ? `folder` : `book`)), h(`div`, { className: `pda-rtxt` }, h(`div`, { className: `pda-rt` }, it.name), it.dir ? null : h(`div`, { className: `pda-rs` }, it.size ? Math.max(1, Math.round(it.size / 1024)).toLocaleString() + ` KB` : ``))); }),
+    items.length ? null : h(`div`, { className: `pda-empty` }, `No folders or comics here.`));
+  return h(w.Fragment, null, props.top(path.length ? path[path.length - 1] : `Internal shared storage`, true), h(`div`, { className: `pda-scroll`, "data-testid": `pda-fsview` }, msg ? h(`div`, { className: `pda-hint ok pda-fsmsg` }, msg) : null, kids, h(`div`, { className: `pda-pad` })));
 }
 window.PdAndroid = PdAndroid;
 /* ---- reader helpers in the CDisplayEx phone style: round buttons at the right (colours, direction, page mode, panel view) and previous / next book + hide controls above the slider ---- */

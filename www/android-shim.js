@@ -7,7 +7,7 @@
     // hardware / gesture Back: close reader -> close dialogs -> leave library
     App.addListener('backButton', function(){
       var key = function(k){ document.dispatchEvent(new KeyboardEvent('keydown',{key:k,bubbles:true})); window.dispatchEvent(new KeyboardEvent('keydown',{key:k,bubbles:true})); };
-      var modal = document.querySelector('[role=dialog], .pdx-modal, .pdx-pop');
+      var modal = document.querySelector('[role=dialog], .pdx-modal, .pdx-pop, .pdset');
       if (modal || document.querySelector('.paneldeck-reader')) { key('Escape'); return; }
       if (window.__pdAndBack && window.__pdAndBack()) return;   /* folder / list / search screens: back goes up one level */
       App.minimizeApp && App.minimizeApp();
