@@ -17,6 +17,12 @@ jobs:
           SDKM="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
           yes | "$SDKM" --licenses > /dev/null || true
           "$SDKM" "platforms;android-34" "build-tools;34.0.0" > /dev/null || true
+      - name: Point the app at this repo's GitHub Pages site (live updates)
+        run: |
+          OWNER="${GITHUB_REPOSITORY_OWNER,,}"; REPO="${GITHUB_REPOSITORY#*/}"
+          URL="https://${OWNER}.github.io/${REPO}/"
+          node -e "const f='capacitor.config.json',c=JSON.parse(require('fs').readFileSync(f));c.server={url:process.argv[1],androidScheme:'https',allowNavigation:[new URL(process.argv[1]).host]};require('fs').writeFileSync(f,JSON.stringify(c,null,2))" "$URL"
+          cat capacitor.config.json
       - run: npm install
       - run: npx cap add android
       - name: Icon, orientation, immersive tweaks
@@ -27,7 +33,23 @@ jobs:
           sed -i 's|android:launchMode="singleTask"|android:launchMode="singleTask" android:screenOrientation="fullUser" android:resizeableActivity="true"|' "$M"
           grep -n "MainActivity" -A8 "$M" | head -20
       - run: npx cap sync android
-      - run: cd android && ./gradlew assembleDebug
+      - name: Maven mirror (Maven Central answers HTTP 429 to shared runners at times)
+        run: |
+          mkdir -p ~/.gradle/init.d
+          cat > ~/.gradle/init.d/mirror.gradle <<'EOF'
+          allprojects {
+            buildscript { repositories { maven { url 'https://maven-central.storage-download.googleapis.com/maven2/' } } }
+            repositories { maven { url 'https://maven-central.storage-download.googleapis.com/maven2/' } }
+          }
+          EOF
+      - name: Build (retries if a download is refused)
+        run: |
+          cd android
+          for i in 1 2 3; do
+            ./gradlew assembleDebug --no-daemon && exit 0
+            echo "Build attempt $i failed, waiting before retry"; sleep $((60*i))
+          done
+          exit 1
       - uses: actions/upload-artifact@v4
         with:
           name: PanelDeck-debug-apk
