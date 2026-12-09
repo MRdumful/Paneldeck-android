@@ -1,6 +1,12 @@
 name: Build PanelDeck APK
 on:
   workflow_dispatch:
+    inputs:
+      live:
+        description: 'Live updates from GitHub Pages (needs Pages published; choose false for a fully offline APK)'
+        type: choice
+        default: 'true'
+        options: ['true', 'false']
   push:
     branches: [main, master]
 jobs:
@@ -18,6 +24,7 @@ jobs:
           yes | "$SDKM" --licenses > /dev/null || true
           "$SDKM" "platforms;android-34" "build-tools;34.0.0" > /dev/null || true
       - name: Point the app at this repo's GitHub Pages site (live updates)
+        if: ${{ github.event.inputs.live != 'false' }}
         run: |
           OWNER="${GITHUB_REPOSITORY_OWNER,,}"; REPO="${GITHUB_REPOSITORY#*/}"
           URL="https://${OWNER}.github.io/${REPO}/"
@@ -31,6 +38,9 @@ jobs:
           M=android/app/src/main/AndroidManifest.xml
           # Capacitor's manifest already has configChanges; only add what is missing (a duplicate attribute breaks the manifest)
           sed -i 's|android:launchMode="singleTask"|android:launchMode="singleTask" android:screenOrientation="fullUser" android:resizeableActivity="true"|' "$M"
+          # let the app browse the phone's storage ("This device")
+          sed -i 's|<application|<uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" />\n    <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />\n    <application|' "$M"
+          sed -i 's|<application|<application android:requestLegacyExternalStorage="true"|' "$M"
           grep -n "MainActivity" -A8 "$M" | head -20
       - run: npx cap sync android
       - name: Maven mirror (Maven Central answers HTTP 429 to shared runners at times)
