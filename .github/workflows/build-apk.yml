@@ -1,0 +1,74 @@
+name: Build PanelDeck APK
+on:
+  workflow_dispatch:
+    inputs:
+      live:
+        description: 'Live updates from GitHub Pages (needs Pages published; choose false for a fully offline APK)'
+        type: choice
+        default: 'true'
+        options: ['true', 'false']
+  push:
+    branches: [main, master]
+permissions:
+  contents: write
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - name: Android SDK (use the one preinstalled on the runner)
+        run: |
+          SDKM="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKM" --licenses > /dev/null || true
+          "$SDKM" "platforms;android-34" "build-tools;34.0.0" > /dev/null || true
+      - name: Point the app at this repo's GitHub Pages site (live updates)
+        if: ${{ github.event.inputs.live != 'false' }}
+        run: |
+          OWNER="${GITHUB_REPOSITORY_OWNER,,}"; REPO="${GITHUB_REPOSITORY#*/}"
+          URL="https://${OWNER}.github.io/${REPO}/"
+          node -e "const f='capacitor.config.json',c=JSON.parse(require('fs').readFileSync(f));c.server={url:process.argv[1],androidScheme:'https',allowNavigation:[new URL(process.argv[1]).host]};require('fs').writeFileSync(f,JSON.stringify(c,null,2))" "$URL"
+          cat capacitor.config.json
+      - run: npm install
+      - run: npx cap add android
+      - name: Icon, orientation, immersive tweaks
+        run: |
+          npx capacitor-assets generate --android --iconBackgroundColor '#111215' || true
+          M=android/app/src/main/AndroidManifest.xml
+          # Capacitor's manifest already has configChanges; only add what is missing (a duplicate attribute breaks the manifest)
+          sed -i 's|android:launchMode="singleTask"|android:launchMode="singleTask" android:screenOrientation="fullUser" android:resizeableActivity="true"|' "$M"
+          # let the app browse the phone's storage ("This device")
+          sed -i 's|<application|<uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" />\n    <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />\n    <application|' "$M"
+          sed -i 's|<application|<application android:requestLegacyExternalStorage="true"|' "$M"
+          grep -n "MainActivity" -A8 "$M" | head -20
+      - run: npx cap sync android
+      - name: Maven mirror (Maven Central answers HTTP 429 to shared runners at times)
+        run: |
+          mkdir -p ~/.gradle/init.d
+          cat > ~/.gradle/init.d/mirror.gradle <<'EOF'
+          allprojects {
+            buildscript { repositories { maven { url 'https://maven-central.storage-download.googleapis.com/maven2/' } } }
+            repositories { maven { url 'https://maven-central.storage-download.googleapis.com/maven2/' } }
+          }
+          EOF
+      - name: Build (retries if a download is refused)
+        run: |
+          cd android
+          for i in 1 2 3; do
+            ./gradlew assembleDebug --no-daemon && exit 0
+            echo "Build attempt $i failed, waiting before retry"; sleep $((60*i))
+          done
+          exit 1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PanelDeck-debug-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+      - name: Publish the APK to the 'latest' release (install it straight from the phone)
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          cp android/app/build/outputs/apk/debug/app-debug.apk PanelDeck.apk
+          gh release delete latest --yes --cleanup-tag || true
+          gh release create latest PanelDeck.apk --title "PanelDeck latest" --notes "Built from commit ${GITHUB_SHA::7}. Download PanelDeck.apk and install it over the old one."
