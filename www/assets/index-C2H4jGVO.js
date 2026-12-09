@@ -4842,7 +4842,7 @@ function __pdAndImportHeld(desc, done) {
   var last = -1, same = 0, t0 = Date.now(), iv = setInterval(function () {
     var now = (window.__pdComicsNow || []).filter(function (c) { return !before.has(c.id); });
     if (now.length === last) same++; else { same = 0; last = now.length; }
-    if ((same >= 4 && now.length) || Date.now() - t0 > 180000) { clearInterval(iv); if (desc && now.length && window.__pdUpdateMany) { var m = new Map(); now.forEach(function (c) { m.set(c.id, { folderGroup: desc }); }); window.__pdUpdateMany(m); } done(now.length); }
+    if ((same >= 4 && now.length) || Date.now() - t0 > 90000) { clearInterval(iv); if (desc && now.length && window.__pdUpdateMany) { var m = new Map(); now.forEach(function (c) { m.set(c.id, { folderGroup: desc }); }); window.__pdUpdateMany(m); } done(now.length); }
   }, 700);
 }
 function __pdAndIs() { return document.documentElement.classList.contains(`pd-android`); }
@@ -4955,7 +4955,7 @@ function PdAndroid(props) {
     if (!dlg.n || dlg.busy) return;
     if (!dlg.lib) { closeAdd(); return; }
     setDlg(Object.assign({}, dlg, { busy: true, msg: `Adding ` + dlg.n + ` file` + (dlg.n > 1 ? `s` : ``) + `…` }));
-    __pdAndImportHeld(dlg.desc.trim(), function (k) { setDlg(function (d) { return Object.assign({}, d, { busy: false, n: 0, msg: `Added ` + k + ` comic` + (k === 1 ? `` : `s`) + `.` }); }); setTimeout(closeAdd, 1400); });
+    __pdAndImportHeld(dlg.desc.trim(), function (k) { setDlg(function (d) { return Object.assign({}, d, { busy: false, n: 0, msg: k ? `Added ` + k + ` comic` + (k === 1 ? `` : `s`) + `.` : `Nothing new was added. The comic may already be in your library, or the file could not be read.` }); }); if (k) setTimeout(closeAdd, 1400); });
   };
   var addUi = null;
   if (add === `menu`) addUi = h(`div`, { className: `pda-scrim`, "data-testid": `pda-addmenu`, onClick: closeAdd }, h(`div`, { className: `pda-sheet pda-srcs`, role: `menu`, onClick: function (e) { e.stopPropagation(); } },
@@ -4991,7 +4991,7 @@ function __pdAndFsImport(files, group, done) {
   var last = -1, same = 0, t0 = Date.now(), iv = setInterval(function () {
     var now = (window.__pdComicsNow || []).filter(function (c) { return !before.has(c.id); });
     if (now.length === last) same++; else { same = 0; last = now.length; }
-    if ((same >= 4 && now.length) || Date.now() - t0 > 240000) { clearInterval(iv); if (group && now.length && window.__pdUpdateMany) { var m = new Map(); now.forEach(function (c) { m.set(c.id, { folderGroup: group }); }); window.__pdUpdateMany(m); } done(now.length, now); }
+    if ((same >= 4 && now.length) || Date.now() - t0 > 90000 + 30000 * (files.length - 1)) { clearInterval(iv); if (group && now.length && window.__pdUpdateMany) { var m = new Map(); now.forEach(function (c) { m.set(c.id, { folderGroup: group }); }); window.__pdUpdateMany(m); } done(now.length, now); }
   }, 700);
 }
 function PdAndFs(props) {
@@ -5000,10 +5000,11 @@ function PdAndFs(props) {
   w.useEffect(function () {
     var FS = __pdAndFsPlugin(), dead = false; setItems(null); setErr(``);
     if (!FS) { setErr(`nofs`); return; }
+    if (!__pdAnd.permAsked && FS.requestPermissions) { __pdAnd.permAsked = true; try { FS.requestPermissions(); } catch (e) { } }
     FS.readdir({ path: rel, directory: `EXTERNAL_STORAGE` }).then(function (r) {
       if (dead) return;
       var l = (r.files || []).filter(function (f) { return f.name && f.name.charAt(0) !== `.`; }).map(function (f) { return { name: f.name, dir: f.type === `directory`, size: f.size, uri: f.uri }; });
-      l = l.filter(function (f) { return f.dir || __pdAndComicRx.test(f.name); });
+      var rawN = l.length, rawF = l.filter(function (f) { return !f.dir; }).length; l = l.filter(function (f) { return f.dir || __pdAndComicRx.test(f.name); }); l.rawN = rawN; l.rawF = rawF;
       l.sort(function (a, b) { return a.dir !== b.dir ? (a.dir ? -1 : 1) : __pdxCol.compare(a.name, b.name); });
       setItems(l);
     }, function (e) { if (!dead) setErr(String(e && e.message || e || `error`)); });
@@ -5031,7 +5032,7 @@ function PdAndFs(props) {
   else kids = h(w.Fragment, null,
     files.length ? h(`div`, { key: `addall`, className: `pda-row`, role: `button`, tabIndex: 0, "data-testid": `pda-fsaddall`, onClick: function () { addFiles(files, false); } }, h(`div`, { className: `pda-ricon` }, __pdAndIcon(`add`)), h(`div`, { className: `pda-rtxt` }, h(`div`, { className: `pda-rt` }, `Add ` + files.length + ` comic` + (files.length > 1 ? `s` : ``) + ` here to the library`))) : null,
     items.map(function (it) { return h(`div`, { key: it.name, className: `pda-row pda-fsrow`, role: `button`, tabIndex: 0, "data-testid": it.dir ? `pda-fsdir` : `pda-fsfile`, onClick: function () { if (it.dir) __pdAndGo({ k: `fs`, path: path.concat([it.name]) }); else addFiles([it], true); } }, h(`div`, { className: `pda-ricon` }, __pdAndIcon(it.dir ? `folder` : `book`)), h(`div`, { className: `pda-rtxt` }, h(`div`, { className: `pda-rt` }, it.name), it.dir ? null : h(`div`, { className: `pda-rs` }, it.size ? Math.max(1, Math.round(it.size / 1024)).toLocaleString() + ` KB` : ``))); }),
-    items.length ? null : h(`div`, { className: `pda-empty` }, `No folders or comics here.`));
+    items.length ? null : h(`div`, { className: `pda-empty` }, `No folders or comics here.`, h(`br`), h(`small`, null, `Android reported ` + (items.rawN || 0) + ` item` + (items.rawN === 1 ? `` : `s`) + ` in this folder (` + (items.rawF || 0) + ` file` + (items.rawF === 1 ? `` : `s`) + `). Comics must end in .cbz .cbr .cb7 .zip .rar .7z .pdf or .epub. If you know files are here, allow All files access: Settings > Apps > PanelDeck > Permissions > Files and media.`)));
   return h(w.Fragment, null, props.top(path.length ? path[path.length - 1] : `Internal shared storage`, true), h(`div`, { className: `pda-scroll`, "data-testid": `pda-fsview` }, msg ? h(`div`, { className: `pda-hint ok pda-fsmsg` }, msg) : null, kids, h(`div`, { className: `pda-pad` })));
 }
 window.PdAndroid = PdAndroid;
