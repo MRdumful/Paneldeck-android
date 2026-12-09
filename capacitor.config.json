@@ -1,0 +1,10 @@
+{
+  "appId": "com.paneldeck.reader",
+  "appName": "PanelDeck",
+  "webDir": "www",
+  "backgroundColor": "#111215",
+  "android": { "allowMixedContent": true },
+  "plugins": {
+    "CapacitorHttp": { "enabled": true }
+  }
+}
